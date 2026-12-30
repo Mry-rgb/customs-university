@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>报关大学 · 报关课程 + 多 Agent 实战考题</title>
-<meta name="description" content="2门报关课程共20节：《报关入门到实操》与《如何审查单证》，加1道多Agent协作实战考题，打开网址就能学。">
+<title>报关大学 · 报关课程 + 多 Agent 考题</title>
+<meta name="description" content="2门报关课程共20节：《报关入门到实操》与《如何审查单证》，加2道多Agent协作考题（实战题+20道选择题），打开网址就能学。">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#f4f6f8;color:#1c2733;line-height:1.75}
 button{font:inherit;cursor:pointer}
@@ -51,11 +51,14 @@ footer{color:#5b6b7a;font-size:14px;text-align:center;padding:0 16px 40px}footer
 .scoreRow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin:10px 0}
 .scoreRow .grow{flex:1 1 220px}.scoreRow input{width:84px;font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:10px;text-align:center}
 .timerBig{font-size:40px;font-weight:900;color:#0f4c75;font-variant-numeric:tabular-nums;line-height:1.2}
+.mcqEntry{display:block;width:100%;text-align:left;background:linear-gradient(135deg,#134e4a,#0f766e);color:#fff;border:0;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 4px 16px rgba(15,118,110,.3)}
+.mcqEntry b{font-size:19px}.mcqEntry span{display:block;opacity:.92;margin-top:4px;font-size:14px}
+.opt:disabled{cursor:default;opacity:1}
 @media(max-width:560px){main{padding:14px 12px 50px}.card{padding:16px}body{font-size:16px}}
 </style></head><body>
 <button id="catBtn" aria-label="打开课程目录">☰ 课程目录</button>
 <div id="mask"></div><nav id="drawer" aria-label="课程目录"></nav>
-<header class="hero"><h1>报关大学</h1><p>2 门课 · 20 节 · 每 4 节一个阶段测试 · + 1 道实战考题 · 打开网址就能学</p><p>第一门《报关入门到实操》12 节 · 第二门《如何审查单证》8 节 · 🏆 多 Agent 协作实战考题</p><p id="heroProg"></p></header>
+<header class="hero"><h1>报关大学</h1><p>2 门课 · 20 节 · 每 4 节一个阶段测试 · + 2 道考题 · 打开网址就能学</p><p>第一门《报关入门到实操》12 节 · 第二门《如何审查单证》8 节 · 🏆 多 Agent 实战考题 · 📝 选择题考卷</p><p id="heroProg"></p></header>
 <main id="app"></main>
 <footer>
 <p>本课程为学习材料，不构成报关操作依据。以海关总署现行规定为准，更新于 2026-12-30。</p>
@@ -74,7 +77,12 @@ const EXAM_DEFAULT={track:'',checks:{},scores:{},timer:{endAt:null,remain:10800,
 Object.keys(EXAM_DEFAULT).forEach(k=>{if(state.exam[k]===undefined)state.exam[k]=JSON.parse(JSON.stringify(EXAM_DEFAULT[k]))});
 if(!state.exam.timer||typeof state.exam.timer!=='object')state.exam.timer={endAt:null,remain:10800,running:false};
 if(!state.exam.links||typeof state.exam.links!=='object')state.exam.links={work:'',repo:'',intro:''};
-let view=(location.hash==='#exam')?{type:'exam',idx:0}:{type:'home',idx:0};
+if(!state.mcq||typeof state.mcq!=='object')state.mcq={};
+const MCQ_DEFAULT={picks:{},submitted:false,last:null,best:null,timer:{endAt:null,remain:1800,running:false}};
+Object.keys(MCQ_DEFAULT).forEach(k=>{if(state.mcq[k]===undefined)state.mcq[k]=JSON.parse(JSON.stringify(MCQ_DEFAULT[k]))});
+if(!state.mcq.picks||typeof state.mcq.picks!=='object')state.mcq.picks={};
+if(!state.mcq.timer||typeof state.mcq.timer!=='object')state.mcq.timer={endAt:null,remain:1800,running:false};
+let view=(location.hash==='#exam')?{type:'exam',idx:0}:(location.hash==='#quiz')?{type:'quiz',idx:0}:{type:'home',idx:0};
 const app=document.getElementById('app'),drawer=document.getElementById('drawer'),mask=document.getElementById('mask');
 function save(){localStorage.setItem(KEY,JSON.stringify(state))}
 function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}
@@ -88,7 +96,7 @@ function toggleDrawer(open){drawer.classList.toggle('open',open);mask.classList.
 document.getElementById('catBtn').onclick=()=>toggleDrawer(true);
 mask.onclick=()=>toggleDrawer(false);
 function renderDrawer(){
- let h='<h3 style="margin-top:0">课程目录</h3><button data-go="home">🏠 课程首页</button><button data-exam="1" class="'+(view.type==='exam'?'cur':'')+'">🏆 实战考题：多 Agent 协作交付作品</button>';
+ let h='<h3 style="margin-top:0">课程目录</h3><button data-go="home">🏠 课程首页</button><button data-exam="1" class="'+(view.type==='exam'?'cur':'')+'">🏆 实战考题：多 Agent 协作交付作品</button><button data-quiz="1" class="'+(view.type==='quiz'?'cur':'')+'">📝 选择题考卷：多 Agent 协作（20题）'+(state.mcq&&state.mcq.best!==null&&state.mcq.best!==undefined?' · 最高 '+state.mcq.best+'/100':'')+'</button>';
  COURSES.forEach((c,ci)=>{
   h+='<h4 style="margin:16px 0 4px;color:#0f4c75">'+c.name+'</h4>';
   DATA.lessons.forEach((l,i)=>{
@@ -102,6 +110,7 @@ function renderDrawer(){
  drawer.innerHTML=h;
  drawer.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{view={type:'home',idx:0};toggleDrawer(false);render()});
  drawer.querySelectorAll('[data-exam]').forEach(b=>b.onclick=()=>{view={type:'exam',idx:0};toggleDrawer(false);render()});
+ drawer.querySelectorAll('[data-quiz]').forEach(b=>b.onclick=()=>{view={type:'quiz',idx:0};toggleDrawer(false);render()});
  drawer.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{view={type:'lesson',idx:+b.dataset.lesson};toggleDrawer(false);render()});
  drawer.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{view={type:'test',idx:+b.dataset.test};toggleDrawer(false);render()});
 }
@@ -128,6 +137,7 @@ function renderHome(){
  document.getElementById('heroProg').textContent='已完成 '+d+' / '+total+' 节';
  let h='<div class="card"><h2>学习进度 '+d+'/'+total+'</h2><div class="progress"><i style="width:'+(d/total*100)+'%"></i></div>'+
  '<p>全部课程已解锁，可以按顺序学，也可以跳读。新增第二门课《如何审查单证》后总节数变为 20 节，原进度保留、百分比会相应变化。学完一节点打卡，进度保存在这台设备的浏览器里。</p></div>';
+ h+='<button class="mcqEntry" data-quiz="1"><b>📝 选择题考卷：多 Agent 协作做软件/小游戏（难度中上）</b><span>只有选择题：20 道单选 · 每题 5 分，满分 100，70 及格，85 优秀 · 建议用时 30 分钟'+(state.mcq.best!==null&&state.mcq.best!==undefined?' · 上次 '+state.mcq.last+'/100 · 最高 '+state.mcq.best+'/100':'')+' · 点此开考</span></button>';
  h+='<button class="examEntry" data-exam="1"><b>🏆 实战考题：多 Agent 协作，交付一个能用的作品（难度中上）</b><span>二选一：做软件工具或小游戏 · 建议用时 3 小时 · 满分 100，70 及格，85 优秀 · 点此进入考题</span></button>';
  COURSES.forEach((c,ci)=>{
   h+='<h2>'+c.name+'</h2><div class="grid">';
@@ -144,6 +154,7 @@ function renderHome(){
  app.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{view={type:'lesson',idx:+b.dataset.lesson};render()});
  app.querySelectorAll('[data-test]').forEach(b=>b.onclick=()=>{view={type:'test',idx:+b.dataset.test};render()});
  app.querySelectorAll('[data-exam]').forEach(b=>b.onclick=()=>{view={type:'exam',idx:0};render()});
+ app.querySelectorAll('[data-quiz]').forEach(b=>b.onclick=()=>{view={type:'quiz',idx:0};render()});
 }
 function renderLesson(i){
  const l=DATA.lessons[i];
@@ -356,11 +367,128 @@ function renderExam(){
  document.getElementById('examHome').onclick=()=>{view={type:'home',idx:0};render()};
 }
 
+const MCQ=[{"cat": "分工与任务单", "q": "三个 Agent 做审单小游戏，总控只发一句“做个好玩的游戏”，开发闷头做、测试等成品。最大问题是？", "opts": ["测试太闲，应同时接管核心开发与最终验收工作", "总控应亲自写核心代码，其他 Agent 只负责提建议", "任务没拆到可验收的粒度，各方理解容易不一致", "三个 Agent 数量太少，应先扩到六个再谈具体分工"], "ans": 2, "exp": "问题在任务不可验收：没有目标、范围和验收标准，开发与测试只能各猜各的。加人、让总控写代码或让测试包办验收都解决不了理解不一致。"}, {"cat": "分工与任务单", "q": "开发接到“优化首页”，哪份任务单最合格？", "opts": ["输入截图，输出改版页，验收手机按钮可点不遮挡", "参考同类产品风格尽量做得高级一些，做完发个链接大家一起看看效果", "只许改颜色和字体，其他文件一律不许打开查看或调整", "先做三个版本供总控挑选，其余版本直接删除不留记录"], "ans": 0, "exp": "合格任务单要有输入、输出和可判定的验收标准。只说“高级”、只限制不给目标、或做三版再挑，都无法判断到底算不算完成。"}, {"cat": "分工与任务单", "q": "软件要做录入、比对、导出三块，数据接口还没定。怎样并行最稳？", "opts": ["三人各写一个完整版本，最后挑代码量最大的合并", "开发先把全部功能做完，测试最后补文档和说明", "设计先定全部视觉细节，开发照图把逻辑填进去", "先定数据格式与接口，再并行做模块并约定集成点"], "ans": 3, "exp": "并行的前提是接口先对齐，否则各模块拼不上。各自写完整版、串行包办、只定视觉，都会在集成时集中爆雷。"}, {"cat": "分工与任务单", "q": "开发自测全过并要求直接发布，总控应该怎么做？", "opts": ["直接发布，自测全过说明质量已经足够可靠，完全可以放心上线了", "安排独立测试按清单复验，开发只负责修问题", "让开发再自测一遍并签字确认，然后即可发布", "取消测试角色，把省下的时间全部加新功能"], "ans": 1, "exp": "开发与验收要分离：自己验自己容易漏掉理解偏差。独立复验不是不信任，而是考题和真实交付的硬要求。"}, {"cat": "交接与沟通", "q": "开发交接只说“已完成，我测过没问题”。最关键的缺失是？", "opts": ["开发所用模型的具体名称、版本号和参数设置", "改动文件、运行方式、已知问题和待验清单", "开发全过程每一句对话的完整截图和录屏", "对下一位 Agent 的鼓励话语和工作建议，以及工作氛围的营造"], "ans": 1, "exp": "交接要让下一个人能接着干：改了什么、怎么跑、还有什么问题、要验什么。模型名、聊天截图和鼓励话都替代不了这些。"}, {"cat": "交接与沟通", "q": "上游输出字段叫 amount，下游按 total 读取，联调页面全空。先怎么做？", "opts": ["下游逐个猜字段名慢慢试，试到页面有数据显示为止再说", "上游悄悄改字段名，不必通知其他参与者", "把两个字段都删掉，页面先空白上线再补", "以接口约定定位偏离方，修复后通知全员补样例"], "ans": 3, "exp": "接口问题先对合同：谁偏离约定谁改，改完通知所有相关方并留样例防再犯。猜字段、悄悄改名、删字段上线都会让问题扩散。"}, {"cat": "交接与沟通", "q": "测试发现阻断级 bug，开发正忙新功能。总控最该先做什么？", "opts": ["让测试先别上报，等新功能做完再一起处理", "把 bug 写进已知问题清单里，发布说明中就不必再提及了", "附复现与影响派给开发，并暂停相关合并", "让测试直接改开发的代码，改完不用再告知任何人"], "ans": 2, "exp": "阻断问题要带着可复现信息正式派单，并止血暂停相关合并。压着不报、藏进已知问题、或测试私自改代码，都会破坏协作秩序。"}, {"cat": "冲突与返工", "q": "设计要加动画，开发说手机会卡，测试实测低端机确实掉帧。怎么裁决？", "opts": ["听设计的，视觉效果永远优先，卡顿问题用户忍一忍就会习惯的", "听开发的，直接删掉全部动画不再讨论", "三人投票决定，票数多的方案直接采用", "按实测裁决：轻量动画或降级开关，再复测帧率"], "ans": 3, "exp": "冲突靠证据和目标用户裁决，不靠嗓门或投票。轻量方案加降级、再用实测复验，既保体验又不牺牲流畅。"}, {"cat": "冲突与返工", "q": "审查发现核心计分规则理解错了，作品已做大半。下列哪种做法最不应该？", "opts": ["先按错误规则上线，等用户反馈投诉了再修改", "保留可复用的部分，只重做受错误规则影响的模块", "停下来确认正确规则，评估影响范围再动手改", "记录分歧与裁决结果，同步更新任务单和验收标准"], "ans": 0, "exp": "核心规则错了还上线，等于明知故犯，用户数据和口碑都会受损。停下评估、局部重做、更新文档才是返工的正确打开方式。"}, {"cat": "冲突与返工", "q": "两个 Agent 对计分规则各执一词，且都引用需求原文。总控应如何处理？", "opts": ["让资历更深、模型更强、经验更丰富的那个 Agent 说了算就行", "回到目标用户与验收标准，做小样验证后裁决并更新需求", "两套规则同时上线，让用户自己选择用哪套", "随机选一套先做，出了问题再换另一套重做"], "ans": 1, "exp": "原文有歧义时，回到目标和验收标准，用小样验证裁决，并把结论写回需求。比资历、双轨上线、随机选择都会留下隐患。"}, {"cat": "测试与验收", "q": "小游戏“开始按钮偶尔没反应”，哪份测试报告最有用？", "opts": ["附环境、复现步骤、期望与实际、频率", "只写按钮有点不灵，建议开发自己多点几次试试看能不能复现", "附开发的代码截图，圈出怀疑有问题的那几行", "写明测试人员很生气，要求今晚必须全部修好"], "ans": 0, "exp": "好报告让开发能复现：环境、步骤、期望与实际、频率。凭感觉、猜代码、施压情绪都帮不上定位问题。"}, {"cat": "测试与验收", "q": "给单证比对工具设计测试，哪一组最能防漏检？", "opts": ["正常、空输入、单位不同、舍入、缺字段、极大值都测", "只测一票完全正常的发票与箱单，全部跑通即可放心交付上线", "让开发挑自己最有把握的十条用例来测并记录", "只测一票完全正常的发票与箱单，跑通即可交付"], "ans": 0, "exp": "防漏靠覆盖边界和异常：空、缺、单位换算、舍入、极值都要测。只测正常路径或挑有把握的测，等于没测风险区。"}, {"cat": "测试与验收", "q": "MVP 功能齐全，但手机上主按钮被目录按钮遮挡点不到。验收结论应是？", "opts": ["通过，桌面端能正常使用就已经足够交付，手机用户自己想办法", "不通过，属阻断问题，修复后要在手机端复测", "通过，但在说明里写一句建议使用电脑打开", "先发布上线，遮挡问题留到下个版本再修复"], "ans": 1, "exp": "目标设备上核心操作点不到就是阻断问题，不能带病通过。写建议用电脑或下版再修，都是把问题推给用户。"}, {"cat": "测试与验收", "q": "刚修好金额比对的 bug，复测范围怎样最合理？", "opts": ["只测被改的那一行对应的一个例子即可通过", "不用复测，改动很小，不可能影响其他地方", "把全部功能推倒重做，从头再开发一遍才最放心最稳妥", "原用例加相关比对导出，再跑核心流程回归"], "ans": 3, "exp": "复测要覆盖原问题、受影响的相邻功能和核心流程。只测一例太窄，推倒重来太浪费，不测则是赌博。"}, {"cat": "安全与权限", "q": "Agent 提议把 API 密钥写进公开网页方便直接调用。正确处理是？", "opts": ["写进去但把密钥拆开混淆一下，别人看不懂就行", "写在代码注释里不算公开，页面上看不到就可以", "不写进公开前端，改无密钥方案或服务端代理限额", "先上线用着，等发现被盗刷了再换一把新的密钥也不迟"], "ans": 2, "exp": "公开前端里的密钥等于公开送人，混淆和注释都挡不住。无密钥方案或服务端代理加限额，才是正确做法。"}, {"cat": "安全与权限", "q": "测试 Agent 只需看仓库和提问题，权限应该怎么给？", "opts": ["只读加提issue，不给合并删除与密钥权限", "给管理员权限，方便它顺手把发现的问题全部修掉再提交", "给与总控完全相同的权限，免得流程被卡住", "让它共享总控的账号，统一身份更方便管理"], "ans": 0, "exp": "最小权限原则：够用即可。管理员、同权、共享账号都会让误操作和泄露的半径失控。"}, {"cat": "安全与权限", "q": "想用真实客户单证截图当测试数据并放进公开仓库。正确做法是？", "opts": ["把姓名打码即可，金额和品名保留才够真实", "仓库名取得隐蔽一些，别人搜不到就不会有事，放心大胆地发", "改用脱敏或虚构数据，真实单证不进公开仓库", "只发其中一页截图，暴露的信息量很小风险低"], "ans": 2, "exp": "真实客户数据不进公开仓库，打码一处、改名、只发一页都仍可能泄露。脱敏或虚构数据完全够测。"}, {"cat": "交付与文档", "q": "作品在开发的电脑上能打开，交付验收时还必须做什么？", "opts": ["开发确认能打开即可，不必再换其他环境重复验证浪费时间了", "换设备、无痕窗口和手机实测链接可达且功能可用", "只检查仓库里的文件是否齐全，链接不用点开", "截一张能打开的图存档，证明曾经成功运行过"], "ans": 1, "exp": "交付标准是别人能打开：换设备、清缓存、手机端实测。开发本机能开、文件齐全、截图存档都证明不了可达。"}, {"cat": "交付与文档", "q": "README 开头最应该先写清什么？", "opts": ["团队口号、成员介绍和每个人负责的模块清单", "开发全过程的聊天记录，方便后来接手的人考古学习参考", "未来一年的功能规划和宏大的产品愿景蓝图", "怎么运行、功能、已知问题与测试方法"], "ans": 3, "exp": "README 先服务使用者和验收者：怎么跑、有什么、有什么坑、怎么测。口号、聊天记录和远景都排在后面。"}, {"cat": "交付与文档", "q": "只剩 30 分钟：功能完成但没测手机、README 没写、还想加个皮肤。优先级是？", "opts": ["先做皮肤，好看的作品更容易拿到高分评价", "先写长篇复盘总结，功能测试明天再补应该也不迟的", "先测核心流程与手机，补README和已知问题，砍皮肤", "先测核心流程与手机端，补 README 和已知问题，皮肤砍掉"], "ans": 2, "exp": "收尾先保交付底线：能用、能打开、说得清。皮肤和长篇复盘是锦上添花，不能挤掉测试与文档。"}];
+function mcqAnswered(){return MCQ.filter((_,i)=>state.mcq.picks[i]!==undefined).length}
+function mcqScore(){return MCQ.reduce((a,q,i)=>a+(state.mcq.picks[i]===q.ans?5:0),0)}
+function mcqGrade(t){return t>=85?'优秀':t>=70?'良好（及格）':'未及格'}
+function mcqTimerRemain(){const t=state.mcq.timer;
+ if(t.running&&t.endAt)return Math.max(0,(t.endAt-Date.now())/1000);
+ return (typeof t.remain==='number')?t.remain:1800}
+let mcqTimerInt=null;
+function tickMcqTimer(){const el=document.getElementById('mcqTimerText');if(!el)return;
+ const r=mcqTimerRemain();el.textContent=fmtRemain(r);
+ if(state.mcq.timer.running&&r<=0){state.mcq.timer.running=false;state.mcq.timer.remain=0;state.mcq.timer.endAt=null;save();
+  const msg=document.getElementById('mcqTimerMsg');if(msg)msg.textContent='⏰ 时间到，请检查后交卷（不会自动交卷）。';
+  const btn=document.getElementById('mcqTimerToggle');if(btn)btn.textContent='开始计时';}}
+function renderQuiz(){
+ document.getElementById('heroProg').textContent='选择题考卷 · 难度中上 · 满分100';
+ const m=state.mcq;
+ let h='<div class="card"><p>📝 选择题考卷</p><h2>多 Agent 协作做软件/小游戏</h2>'+
+ '<p><b>难度：中上</b> · 共 <b>20 道单选题</b>，每题 5 分，满分 100，<b>70 及格，85 优秀</b> · 建议用时 <b>30 分钟</b>。全部是选择题，交卷后才出分和解析，答题中不即时判对错。</p>'+
+ '<p>考查分布：分工与任务单 4 题、交接与沟通 3 题、冲突与返工 3 题、测试与验收 4 题、安全与权限 3 题、交付与文档 3 题。</p>'+
+ (m.best!==null&&m.best!==undefined?'<p>上次成绩：<b>'+m.last+' / 100</b> · 最高成绩：<b>'+m.best+' / 100</b></p>':'<p>还没有成绩记录，做完交卷后这里会显示上次和最高成绩。</p>')+
+ '<h3>计时器（30 分钟）</h3><div class="timerBig" id="mcqTimerText">'+fmtRemain(mcqTimerRemain())+'</div>'+
+ '<p id="mcqTimerMsg">'+(mcqTimerRemain()<=0?'⏰ 时间到，请检查后交卷（不会自动交卷）。':'点「开始计时」后倒计时，刷新页面不丢；到时只提醒，不自动交卷。')+'</p>'+
+ '<button class="btn" id="mcqTimerToggle">'+(m.timer.running?'暂停计时':'开始计时')+'</button>'+
+ '<button class="btn ghost" id="mcqTimerReset">重置为 30:00</button>'+
+ '<p>已答 <b id="mcqProgress"></b></p><div class="progress"><i id="mcqBar"></i></div>'+
+ '<p id="mcqMsg"></p><div id="mcqResult"></div>';
+ MCQ.forEach((q,qi)=>{
+  h+='<div class="quiz" id="mcq-q-'+qi+'"><b>'+(qi+1)+'. 【'+esc(q.cat)+'】'+esc(q.q)+'</b>'+
+   q.opts.map((o,oi)=>'<button class="opt" data-mcq="'+qi+'" data-o="'+oi+'">'+'ABCD'[oi]+'. '+esc(o)+'</button>').join('')+
+   '<div class="exp" id="mcq-exp-'+qi+'"></div></div>';
+ });
+ h+='<button class="btn" id="mcqSubmit">交卷</button>'+
+ '<button class="btn ghost" id="mcqRestart">重新考试</button>'+
+ '<div class="navrow"><span><button class="btn ghost" id="mcqHome">← 回到课程首页</button></span></div></div>';
+ app.innerHTML=h;
+ function refreshProgress(){const d=mcqAnswered();
+  document.getElementById('mcqProgress').textContent=d+' / 20';
+  document.getElementById('mcqBar').style.width=(d/20*100)+'%';}
+ function paintPicks(){
+  MCQ.forEach((q,qi)=>{
+   document.querySelectorAll('[data-mcq="'+qi+'"]').forEach(b=>{
+    const oi=+b.dataset.o;
+    b.classList.remove('sel','right','wrong');
+    if(state.mcq.submitted){
+     b.disabled=true;
+     if(oi===q.ans)b.classList.add('right');
+     else if(state.mcq.picks[qi]===oi)b.classList.add('wrong');
+    }else{
+     b.disabled=false;
+     if(state.mcq.picks[qi]===oi)b.classList.add('sel');
+    }
+   });
+   const e=document.getElementById('mcq-exp-'+qi);
+   if(state.mcq.submitted){
+    const ok=state.mcq.picks[qi]===q.ans;
+    e.innerHTML=(ok?'✅ 答对了。':'❌ 答错了，正确答案是 '+'ABCD'[q.ans]+'。')+esc(q.exp);
+    e.classList.add('show');
+   }else{e.innerHTML='';e.classList.remove('show');}
+  });
+ }
+ function paintResult(){
+  const box=document.getElementById('mcqResult');
+  if(!state.mcq.submitted){box.innerHTML='';return}
+  const t=mcqScore();
+  const wrong=MCQ.map((q,i)=>state.mcq.picks[i]===q.ans?null:i+1).filter(x=>x!==null);
+  box.innerHTML='<p class="score">'+t+' / 100</p><p>等级：<b>'+mcqGrade(t)+'</b>（70 及格，85 优秀）</p>'+
+   '<p>'+(wrong.length?'错题题号：第 '+wrong.join('、')+' 题，逐题解析在下方每道题下面。':'🎉 全部答对！')+'</p>'+
+   '<p>上次成绩：'+state.mcq.last+' / 100 · 最高成绩：'+state.mcq.best+' / 100。点「重新考试」可清空重做。</p>';
+ }
+ refreshProgress();paintPicks();paintResult();tickMcqTimer();
+ if(mcqTimerInt)clearInterval(mcqTimerInt);
+ mcqTimerInt=setInterval(tickMcqTimer,1000);
+ app.querySelectorAll('[data-mcq]').forEach(btn=>btn.onclick=()=>{
+  if(state.mcq.submitted)return;
+  state.mcq.picks[+btn.dataset.mcq]=+btn.dataset.o;save();
+  paintPicks();refreshProgress();
+  document.getElementById('mcqMsg').textContent='';});
+ document.getElementById('mcqTimerToggle').onclick=function(){
+  const t=state.mcq.timer;
+  if(t.running){t.remain=mcqTimerRemain();t.running=false;t.endAt=null;this.textContent='开始计时';}
+  else{if(mcqTimerRemain()<=0)t.remain=1800;t.endAt=Date.now()+mcqTimerRemain()*1000;t.running=true;this.textContent='暂停计时';
+   document.getElementById('mcqTimerMsg').textContent='计时中，刷新页面也不会丢。';}
+  save();tickMcqTimer();};
+ document.getElementById('mcqTimerReset').onclick=()=>{
+  state.mcq.timer={endAt:null,remain:1800,running:false};save();
+  document.getElementById('mcqTimerToggle').textContent='开始计时';
+  document.getElementById('mcqTimerMsg').textContent='已重置为 30 分钟。';tickMcqTimer();};
+ document.getElementById('mcqSubmit').onclick=()=>{
+  if(state.mcq.submitted){document.getElementById('mcqMsg').textContent='已经交卷了，点「重新考试」可清空重做。';return}
+  const d=mcqAnswered();
+  if(d<20){
+   const first=MCQ.findIndex((_,i)=>state.mcq.picks[i]===undefined);
+   document.getElementById('mcqMsg').textContent='⚠️ 还有 '+(20-d)+' 题没答，先答完再交卷。已定位到第 '+(first+1)+' 题。';
+   const el=document.getElementById('mcq-q-'+first);
+   if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'center'});
+   return;
+  }
+  state.mcq.submitted=true;
+  const t=mcqScore();state.mcq.last=t;
+  if(state.mcq.best===null||state.mcq.best===undefined||t>state.mcq.best)state.mcq.best=t;
+  save();paintPicks();paintResult();renderDrawer();
+  document.getElementById('mcqMsg').textContent='已交卷，成绩和逐题解析如下。';
+  const box=document.getElementById('mcqResult');
+  if(box&&box.scrollIntoView)box.scrollIntoView({behavior:'smooth',block:'center'});};
+ document.getElementById('mcqRestart').onclick=()=>{
+  state.mcq.picks={};state.mcq.submitted=false;
+  state.mcq.timer={endAt:null,remain:1800,running:false};save();
+  render();};
+ document.getElementById('mcqHome').onclick=()=>{view={type:'home',idx:0};render()};
+}
+
+
 function render(){renderDrawer();
  try{if(view.type==='exam'){if(location.hash!=='#exam')history.replaceState(null,'','#exam')}
- else if(location.hash==='#exam')history.replaceState(null,'',location.pathname+location.search)}catch(e){}
- if(view.type==='home')renderHome();else if(view.type==='lesson')renderLesson(view.idx);else if(view.type==='exam')renderExam();else renderTest(view.idx);
+ else if(view.type==='quiz'){if(location.hash!=='#quiz')history.replaceState(null,'','#quiz')}
+ else if(location.hash==='#exam'||location.hash==='#quiz')history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+ if(view.type!=='exam'&&examTimerInt){clearInterval(examTimerInt);examTimerInt=null}
+ if(view.type!=='quiz'&&mcqTimerInt){clearInterval(mcqTimerInt);mcqTimerInt=null}
+ if(view.type==='home')renderHome();else if(view.type==='lesson')renderLesson(view.idx);else if(view.type==='exam')renderExam();else if(view.type==='quiz')renderQuiz();else renderTest(view.idx);
  window.scrollTo(0,0);}
-window.addEventListener('hashchange',()=>{if(location.hash==='#exam'&&view.type!=='exam'){view={type:'exam',idx:0};render()}});
+window.addEventListener('hashchange',()=>{
+ if(location.hash==='#exam'&&view.type!=='exam'){view={type:'exam',idx:0};render()}
+ else if(location.hash==='#quiz'&&view.type!=='quiz'){view={type:'quiz',idx:0};render()}});
 render();
 </script></body></html>
